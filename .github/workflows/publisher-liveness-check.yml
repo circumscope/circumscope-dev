@@ -1,0 +1,37 @@
+name: Verify publisher quiet-period receipt
+run-name: Quiet-period test for release ${{ inputs.release_run_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      release_run_id:
+        description: Verified source CI run ID
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  resolve:
+    uses: circumscope/circumscope-sites/.github/workflows/resolve-source.yml@2ea186289165005ce0154a185847e6ced6102917
+    with:
+      site: engineer
+      release_run_id: ${{ inputs.release_run_id }}
+      automation_sha: 2ea186289165005ce0154a185847e6ced6102917
+  receipt:
+    needs: resolve
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: circumscope/circumscope-sites
+          ref: ${{ needs.resolve.outputs.source_sha }}
+          persist-credentials: false
+      - name: Verify the App and exact source that arrived
+        env:
+          SOURCE_SHA: ${{ needs.resolve.outputs.source_sha }}
+          RELEASE_RUN_ID: ${{ inputs.release_run_id }}
+        run: |
+          test "$GITHUB_ACTOR" = 'circumscope-pages-ci[bot]'
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          printf 'Verified source run %s at %s.\n' "$RELEASE_RUN_ID" "$SOURCE_SHA"
